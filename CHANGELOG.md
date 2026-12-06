@@ -10,6 +10,8 @@ This project follows a simple semantic versioning approach:
 
 ## [1.3.2] - 2026-12-06
 
+- Compact the sidebar checkbox toggle into an accessible icon button with a tooltip and active state
+
 - Use the white-bin logo throughout the extension and add a gentle indie-developer review message with reduced-motion support
 
 - Replace year chips with an All years dropdown including 2024 through next year and any older synced years

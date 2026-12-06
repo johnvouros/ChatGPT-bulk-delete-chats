@@ -416,11 +416,19 @@
 
 /* ── Toggle button (mode entry) ─────────────────────────────────────────── */
 .gptbd-btn--toggle {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  flex-shrink: 0;
   color: #d4d4d8;
   border-color: rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.04);
   font-weight: 600;
-  padding: 0 11px;
+
+}
+
+.gptbd-btn--toggle [data-role="toggle-label"] {
+  display: none;
 }
 
 .gptbd-btn--toggle:hover:not(:disabled) {
