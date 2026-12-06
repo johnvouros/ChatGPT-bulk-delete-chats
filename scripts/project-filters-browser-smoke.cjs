@@ -122,7 +122,7 @@ const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
 
     await page.locator('[data-action="sync-all"]').click();
     await page.waitForFunction(() => document.querySelector('[data-role="cache-count"]')?.textContent === '4 cached');
-    await page.locator('[data-action="toggle-results"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-action="toggle-results"]').getAttribute('aria-expanded') === 'true');
     await page.waitForFunction(() => document.querySelectorAll('[data-role="chats-results"] .gptbd-result').length === 5);
 
     const projectSelect = page.locator('[data-action="select-project-filter"]');

@@ -23,6 +23,8 @@
     cachedConversations: [],
     projectIndex: { projects: [], memberships: {} },
     cacheLoadedAt: null,
+    syncProgress: 0,
+    syncLastError: "",
     skipDeleteWarning: false,
     skipLibraryDeleteWarning: false,
     uiHidden: false,
@@ -84,6 +86,7 @@
   const CAPABILITY_REFRESH_MS = 10 * 60 * 1000;
   const CAPABILITY_RETRY_MS = 90 * 1000;
   const CAPABILITY_FAILURE_THRESHOLD = 2;
+  const CHAT_CACHE_STALE_MS = 24 * 60 * 60 * 1000;
   const LIBRARY_THUMBNAIL_CONCURRENCY = 4;
   const LIBRARY_THUMBNAIL_PATH = "/backend-api/estuary/content";
   let libraryThumbnailObserver = null;
@@ -165,6 +168,9 @@
       }
     });
     window.addEventListener("pagehide", () => revokeLibraryThumbnails());
+    window.setInterval(() => {
+      if (!STATE.uiHidden && STATE.mode === "chats" && STATE.cacheLoadedAt) render();
+    }, 60 * 1000);
     void ensureCapabilityHealth({ force: true, silent: true });
   }
 
@@ -232,6 +238,17 @@
           <strong class="gptbd-delete-notice__title">Why is deletion slow?</strong>
           <span>Each deletion needs a reply from ChatGPT, which can take several seconds. We space requests to reduce rate-limit errors and pause if ChatGPT asks us to slow down.</span>
         </div>
+
+        <section class="gptbd-sync-onboarding" data-role="onboarding-chat-sync" data-state="first">
+          <div class="gptbd-sync-onboarding__icon" aria-hidden="true">↻</div>
+          <div class="gptbd-sync-onboarding__copy">
+            <strong data-role="onboarding-title">Start here</strong>
+            <span data-role="onboarding-copy">Load your chats before searching, filtering, or deleting them.</span>
+          </div>
+          <button type="button" class="gptbd-btn gptbd-btn--onboarding" data-action="onboarding-sync">
+            <span data-role="onboarding-button-label">Load my chats</span>
+          </button>
+        </section>
 
         <!-- ── Main horizontal bar ── -->
         <div class="gptbd-bar" data-role="chats-bar">
@@ -329,6 +346,10 @@
             <span class="gptbd-meta-text" data-role="match-count" hidden></span>
             <span class="gptbd-meta-dot" data-role="health-note-dot" hidden>·</span>
             <span class="gptbd-meta-text gptbd-meta-text--warning" data-role="health-note" hidden></span>
+            <span class="gptbd-meta-dot" data-role="refresh-hint-dot" hidden>·</span>
+            <span class="gptbd-meta-text gptbd-meta-text--hint" data-role="refresh-hint" hidden>
+              Missing recent chats? Refresh your list.
+            </span>
             <span class="gptbd-meta-dot" data-role="jump-hint-dot" hidden>·</span>
             <span class="gptbd-meta-text gptbd-meta-text--hint" data-role="jump-hint" hidden>
               Scroll the sidebar to select chats
@@ -578,7 +599,7 @@
         return;
       }
 
-      if (action === "sync-all") {
+      if (action === "sync-all" || action === "onboarding-sync") {
         await syncAllChats();
         return;
       }
@@ -803,6 +824,8 @@
     });
     const libraryPanel = toolbar.querySelector('[data-role="library-panel"]');
     if (libraryPanel) libraryPanel.hidden = !libraryActive;
+    const onboarding = toolbar.querySelector('[data-role="onboarding-chat-sync"]');
+    if (onboarding && libraryActive) onboarding.hidden = true;
     if (libraryActive) {
       renderLibraryPanel(toolbar);
       return;
@@ -814,6 +837,8 @@
     const selectedCount = STATE.selectedIds.size;
     const matchCount = getSearchResults().length;
     const hasCache = STATE.cachedConversations.length > 0;
+    const requiresFirstSync = !STATE.cacheLoadedAt;
+    const cacheIsStale = Boolean(STATE.cacheLoadedAt && Date.now() - STATE.cacheLoadedAt >= CHAT_CACHE_STALE_MS);
     const busy = STATE.deleting || STATE.syncingAll || STATE.library.deletePending;
     const health = STATE.health;
     const deleteCoolingDown = isDeleteCoolingDown();
@@ -829,7 +854,7 @@
     });
     if (toggleLabel) toggleLabel.textContent = toggleCopy.label;
     if (toggleBtn) {
-      toggleBtn.disabled = busy;
+      toggleBtn.disabled = busy || requiresFirstSync;
       toggleBtn.dataset.active = String(STATE.enabled);
       toggleBtn.title = toggleCopy.title;
       toggleBtn.setAttribute("aria-label", toggleCopy.title);
@@ -841,15 +866,18 @@
     const syncLabel = toolbar.querySelector('[data-role="sync-label"]');
     if (syncLabel) {
       syncLabel.textContent = STATE.syncingAll
-        ? "Syncing…"
-        : health.syncAvailable ? (hasCache ? "Resync" : "Sync all") : "Sync unavailable";
+        ? "Loading chats…"
+        : hasCache || STATE.cacheLoadedAt ? "Refresh chat list" : "Load my chats";
     }
     if (syncBtn) {
-      syncBtn.disabled = busy || !health.syncAvailable;
+      syncBtn.disabled = busy;
       syncBtn.dataset.spinning = String(STATE.syncingAll);
-      syncBtn.title = health.syncAvailable
-        ? "Download full conversation list from ChatGPT API"
-        : "Sync is temporarily unavailable until compatibility checks pass";
+      syncBtn.dataset.attention = String(cacheIsStale || Boolean(STATE.syncLastError));
+      syncBtn.title = STATE.syncingAll
+        ? "Loading your full conversation list from ChatGPT"
+        : cacheIsStale
+          ? "Your saved list may be out of date. Refresh it now."
+          : "Load or refresh your full conversation list from ChatGPT";
     }
 
     /* Sync meta */
@@ -866,11 +894,43 @@
       clearCacheBtn.disabled = busy;
     }
     if (lastSyncEl) {
-      const syncedText = STATE.cacheLoadedAt ? formatLastSync(STATE.cacheLoadedAt) : "";
+      const syncedText = STATE.cacheLoadedAt ? `Last refreshed: ${formatLastSync(STATE.cacheLoadedAt)}` : "";
       lastSyncEl.textContent = syncedText;
       lastSyncEl.hidden = !syncedText;
     }
     if (syncDotEl) syncDotEl.hidden = !(hasCache && STATE.cacheLoadedAt);
+
+    const refreshHintEl = toolbar.querySelector('[data-role="refresh-hint"]');
+    const refreshHintDotEl = toolbar.querySelector('[data-role="refresh-hint-dot"]');
+    const shouldShowRefreshHint = Boolean(STATE.cacheLoadedAt && !STATE.syncingAll && !cacheIsStale && !STATE.syncLastError);
+    if (refreshHintEl) refreshHintEl.hidden = !shouldShowRefreshHint;
+    if (refreshHintDotEl) refreshHintDotEl.hidden = !shouldShowRefreshHint;
+
+    const onboardingTitle = toolbar.querySelector('[data-role="onboarding-title"]');
+    const onboardingCopy = toolbar.querySelector('[data-role="onboarding-copy"]');
+    const onboardingButton = onboarding?.querySelector('[data-action="onboarding-sync"]');
+    const onboardingButtonLabel = toolbar.querySelector('[data-role="onboarding-button-label"]');
+    const onboardingState = STATE.syncingAll ? "loading"
+      : STATE.syncLastError ? "error"
+        : requiresFirstSync ? "first"
+          : cacheIsStale ? "stale" : "hidden";
+    if (onboarding) {
+      onboarding.dataset.state = onboardingState;
+      onboarding.hidden = onboardingState === "hidden";
+    }
+    if (onboardingTitle) onboardingTitle.textContent = STATE.syncingAll
+      ? "Loading your chats"
+      : STATE.syncLastError ? "Couldn’t load your chats"
+        : requiresFirstSync ? "Start here"
+          : "Your saved chat list may be out of date";
+    if (onboardingCopy) onboardingCopy.textContent = STATE.syncingAll
+      ? (STATE.syncProgress ? `${STATE.syncProgress.toLocaleString()} chats loaded so far. Keep this tab open.` : "Loading your conversation list. This can take a moment.")
+      : STATE.syncLastError ? `${STATE.syncLastError} Try again when you’re ready.`
+        : requiresFirstSync ? "Load your chats before searching, filtering, or deleting them."
+          : "Missing recent chats? Refresh your list to check for changes.";
+    if (onboardingButton) onboardingButton.disabled = busy;
+    if (onboardingButtonLabel) onboardingButtonLabel.textContent = STATE.syncingAll
+      ? "Loading…" : STATE.syncLastError ? "Try again" : requiresFirstSync ? "Load my chats" : "Refresh chat list";
 
     const versionInfoEl = toolbar.querySelector('[data-role="version-info"]');
     if (versionInfoEl) versionInfoEl.textContent = `v${APP_VERSION}`;
@@ -899,12 +959,12 @@
     const jumpHintEl = toolbar.querySelector('[data-role="jump-hint"]');
     const jumpHintBtn = toolbar.querySelector('[data-action="jump-to-chats"]');
     if (searchInput) {
-      searchInput.disabled = busy;
+      searchInput.disabled = busy || requiresFirstSync;
       searchInput.placeholder = projectMode ? "Filter project chats…" : "Filter chats…";
     }
     if (clearSearchBtn) clearSearchBtn.hidden = !STATE.searchTerm;
     if (exactBtn) {
-      exactBtn.disabled = busy;
+      exactBtn.disabled = busy || requiresFirstSync;
       exactBtn.dataset.active = String(STATE.exactSearch);
     }
     if (matchCountEl) {
@@ -963,7 +1023,7 @@
     const selectableCount = getSelectableConversationIds().length;
     const showingCachedResults = !projectMode && STATE.cachedConversations.length > 0;
     const showingProjectActions = projectMode;
-    if (selectAllBtn) selectAllBtn.disabled = busy || selectableCount === 0 || !canDeleteSelection(getSelectableConversationIds());
+    if (selectAllBtn) selectAllBtn.disabled = busy || requiresFirstSync || selectableCount === 0 || !canDeleteSelection(getSelectableConversationIds());
     if (selectAllBtn) {
       selectAllBtn.textContent = projectMode ? (STATE.searchTerm ? "All matches" : "All shown") : "All";
       selectAllBtn.title = projectMode
@@ -972,10 +1032,10 @@
           : "Select all currently shown project chats"
         : "Select all current results, or all cached chats if no filter is active";
     }
-    if (clearBtn) clearBtn.disabled = selectedCount === 0 || busy;
+    if (clearBtn) clearBtn.disabled = selectedCount === 0 || busy || requiresFirstSync;
     if (sortBtn) {
       sortBtn.hidden = projectMode;
-      sortBtn.disabled = busy || !showingCachedResults;
+      sortBtn.disabled = busy || requiresFirstSync || !showingCachedResults;
       sortBtn.textContent = STATE.cachedSortOrder === "newest" ? "Sort: Newest ↓" : "Sort: Oldest ↑";
       sortBtn.title = STATE.cachedSortOrder === "newest"
         ? "Sorting by newest first. Click to switch to oldest first."
@@ -984,7 +1044,7 @@
     if (toggleResultsBtn) {
       toggleResultsBtn.hidden = false;
       toggleResultsBtn.setAttribute("aria-expanded", String(!STATE.resultsCollapsed));
-      toggleResultsBtn.disabled = busy || (projectMode ? selectableCount === 0 : !showingCachedResults);
+      toggleResultsBtn.disabled = busy || requiresFirstSync || (projectMode ? selectableCount === 0 : !showingCachedResults);
       toggleResultsBtn.textContent = projectMode
         ? STATE.resultsCollapsed ? "Show project list" : "Hide project list"
         : STATE.resultsCollapsed ? "Show list" : "Hide list";
@@ -993,7 +1053,7 @@
         : "Show or hide the cached results list";
     }
     if (resultsActions) {
-      resultsActions.dataset.visible = String(showingCachedResults || showingProjectActions);
+      resultsActions.dataset.visible = String(!requiresFirstSync && (showingCachedResults || showingProjectActions));
     }
     if (yearFiltersHost) {
       replaceChildren(yearFiltersHost, buildFilterControls({
@@ -1002,6 +1062,9 @@
         hasCache,
         showingCachedResults
       }));
+      if (requiresFirstSync) {
+        yearFiltersHost.querySelectorAll("button, input, select").forEach(control => { control.disabled = true; });
+      }
     }
 
     /* Count */
@@ -1015,7 +1078,7 @@
     const deleteBtn = toolbar.querySelector('[data-action="delete"]');
     const deleteLabelEl = toolbar.querySelector('[data-role="delete-label"]');
     if (deleteBtn) {
-      deleteBtn.disabled = selectedCount === 0 || busy || deleteCoolingDown || !canDeleteSelection();
+      deleteBtn.disabled = requiresFirstSync || selectedCount === 0 || busy || deleteCoolingDown || !canDeleteSelection();
       deleteBtn.title = deleteCoolingDown
         ? formatDeleteCooldownMessage()
         : canDeleteSelection()
@@ -1050,7 +1113,9 @@
         progressWrap.dataset.visible = "true";
         progressWrap.dataset.indeterminate = "true";
         progressBar.style.width = "0%";
-        if (progressLabel) progressLabel.textContent = "Fetching conversation list…";
+        if (progressLabel) progressLabel.textContent = STATE.syncProgress
+          ? `Loaded ${STATE.syncProgress.toLocaleString()} chats…`
+          : "Loading your conversation list…";
       } else {
         progressWrap.dataset.visible = "false";
         progressWrap.dataset.indeterminate = "false";
@@ -1115,7 +1180,10 @@
     const hasCore = Boolean(globalThis.GPTBDLibrary?.fetchLibraryFiles && globalThis.GPTBDLibrary?.deleteLibraryFile);
     const coolingDown = isDeleteCoolingDown(library.accountKey || STATE.accountKey);
 
-    if (syncLabel) syncLabel.textContent = library.syncing ? "Syncing…" : (library.files.length || library.lastError) ? "Resync Library" : "Sync Library";
+    if (syncLabel) syncLabel.textContent = library.syncing
+      ? "Loading your Library…"
+      : library.lastError ? "Try again"
+        : library.files.length ? "Refresh Library" : "Load Library";
     if (syncButton) {
       syncButton.disabled = busy || !hasCore;
       syncButton.title = hasCore ? "Download your ChatGPT Library file list" : "Library module is unavailable. Reload the extension, then refresh ChatGPT.";
@@ -1131,8 +1199,10 @@
     if (status) {
       const message = coolingDown
         ? formatDeleteCooldownMessage()
+        : library.syncing
+          ? "Loading your Library…"
         : library.lastError
-          ? `${library.lastError} Use Resync Library to retry.`
+          ? `${library.lastError} Click Try again to retry.`
         : !hasCore
         ? "Library module is unavailable. Reload the extension, then refresh ChatGPT."
         : library.deleteApiAvailable === false
@@ -1195,7 +1265,7 @@
     if (!panel) return;
     if (STATE.library.syncing && STATE.library.files.length === 0) {
       delete panel.dataset.libraryRenderKey;
-      replaceChildren(panel, [buildEmptyState("Fetching Library files…", "notice")]);
+      replaceChildren(panel, [buildEmptyState("Loading your Library…", "notice")]);
       return;
     }
     if (!STATE.library.accountKey) {
@@ -1203,9 +1273,14 @@
       replaceChildren(panel, [buildEmptyState("Open ChatGPT while signed in, then sync your Library.", "notice")]);
       return;
     }
+    if (STATE.library.lastError && STATE.library.files.length === 0) {
+      delete panel.dataset.libraryRenderKey;
+      replaceChildren(panel, [buildEmptyState("Library loading did not finish. Click Try again to retry.", "warning")]);
+      return;
+    }
     if (STATE.library.files.length === 0) {
       delete panel.dataset.libraryRenderKey;
-      replaceChildren(panel, [buildEmptyState("No Library files are loaded for this browser session. Click Sync Library to load them.", "notice")]);
+      replaceChildren(panel, [buildEmptyState(STATE.library.isComplete ? "No Library files were found in this account." : "No Library files are loaded for this browser session. Click Load Library to get started.", "notice")]);
       return;
     }
     if (files.length === 0) {
@@ -2689,27 +2764,26 @@
   /* ──────────────────────────── SYNC ALL ────────────────────────────────── */
   async function syncAllChats() {
     if (STATE.syncingAll || STATE.deleting || STATE.library.deletePending) return;
-    await ensureCapabilityHealth({ force: isCapabilityHealthStale(), silent: true });
-    if (!STATE.health.syncAvailable) {
-      showToast(STATE.health.note || "Sync is temporarily unavailable. Refresh ChatGPT and try again.");
-      return;
-    }
-
     STATE.syncingAll = true;
+    STATE.syncProgress = 0;
+    STATE.syncLastError = "";
     render();
 
     try {
+      await ensureCapabilityHealth({ force: !STATE.health.syncAvailable || isCapabilityHealthStale(), silent: true });
+      if (!STATE.health.syncAvailable) {
+        throw new Error(STATE.health.note || "Sync is temporarily unavailable.");
+      }
       const session = await getSessionContext();
       if (!session?.accessToken) {
-        registerCapabilityFailure("sync", "Could not read your ChatGPT session.");
-        showToast("Could not read your ChatGPT session. Refresh the page and try again.");
-        return;
+        throw new Error("Could not read your ChatGPT session. Refresh the page and try again.");
       }
       const checkpoint = await loadSyncCheckpoint(session.accountKey);
       const conversations = await fetchAllConversations(session, checkpoint);
       registerCapabilitySuccess("sync");
       STATE.cachedConversations = conversations;
       STATE.cacheLoadedAt = Date.now();
+      STATE.resultsCollapsed = false;
       if (!persistCache()) {
         throw new Error("Sync finished, but the local cache is full. Clear the old cache and try again.");
       }
@@ -2730,9 +2804,11 @@
         : error instanceof Error && error.message
           ? error.message
           : "Sync failed. Refresh ChatGPT and try again.";
+      STATE.syncLastError = message;
       showToast(message);
     } finally {
       STATE.syncingAll = false;
+      STATE.syncProgress = 0;
       render();
     }
   }
@@ -2747,6 +2823,8 @@
       fetchImpl: fetch,
       delayImpl: delay,
       onCheckpoint: async value => {
+        STATE.syncProgress = Number(value?.syncedCount) || STATE.syncProgress;
+        render();
         if (!session.accountKey) return;
         try {
           await persistSyncCheckpoint(value);
@@ -2899,13 +2977,15 @@
     }
     const hasSearch = Boolean(STATE.searchTerm);
     const hasCache = STATE.cachedConversations.length > 0;
-    const shouldShow = (hasSearch && !hasCache) || (hasCache && !STATE.resultsCollapsed);
+    const shouldShow = (hasSearch && !hasCache) || (!STATE.resultsCollapsed && (hasCache || Boolean(STATE.cacheLoadedAt)));
     panel.dataset.visible = String(shouldShow);
 
     if (!shouldShow) { replaceChildren(panel, []); return; }
     if (!hasCache) {
       replaceChildren(panel, [buildEmptyState(
-        "Search history is not synced yet. Click Sync all to load your full chat history first.",
+        STATE.cacheLoadedAt
+          ? "No chats were returned by ChatGPT. Refresh your chat list to try again."
+          : "Your chats are not loaded yet. Click Load my chats to get started.",
         true
       )]);
       return;
@@ -4235,9 +4315,15 @@
     if (!timestamp) return "never";
     const date = new Date(timestamp);
     if (Number.isNaN(date.getTime())) return "unknown";
+    const elapsedMs = Math.max(0, Date.now() - date.getTime());
+    const minutes = Math.floor(elapsedMs / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    if (hours < 48) return "yesterday";
     return new Intl.DateTimeFormat(undefined, {
-      month: "short", day: "numeric",
-      hour: "numeric", minute: "2-digit"
+      month: "short", day: "numeric"
     }).format(date);
   }
 

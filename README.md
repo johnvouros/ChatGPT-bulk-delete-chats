@@ -1,6 +1,6 @@
 # ChatGPT Bulk Delete
 
-![Version](https://img.shields.io/badge/version-1.3.1-3b82f6)
+![Version](https://img.shields.io/badge/version-1.3.2-3b82f6)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-10b981)
 ![ChatGPT](https://img.shields.io/badge/Works%20on-chatgpt.com-111827)
 ![Firefox](https://img.shields.io/badge/Firefox-Compatible-f97316)
@@ -75,7 +75,7 @@ Note: Firefox temporary add-ons are removed when the browser restarts unless you
 ## Use
 
 1. Open ChatGPT.
-2. Click `Sync all`.
+2. Click the highlighted `Load my chats` button. Your chat list opens automatically when loading finishes.
 3. Search by keyword or exact words, and narrow the list by year, age, or project membership.
 4. Open a result in a new tab if you want to verify it first.
 5. Select the chats you want.
@@ -99,7 +99,7 @@ This prevents persistent caching by the extension; it cannot erase thumbnails pr
 
 Library support uses undocumented ChatGPT endpoints. The current `items`/`cursor` listing was checked against a live account. The adapter skips folders and uses ChatGPT’s current `DELETE /backend-api/files/library/files/{id}` request with `soft_delete=true`, requiring an explicit JSON `success: true`. It pauses the batch on failures or unknown responses. This replaces the older streaming endpoint suggested in [issue #7](https://github.com/johnvouros/ChatGPT-bulk-delete-chats/issues/7). Library syncing and deletion were manually tested successfully by the maintainer before the 1.2.0 release.
 
-A failed initial sync clears partial results; a failed resync restores the previous complete list. Clear session and failed syncs do not trigger repeated automatic retries; use Resync Library when ready.
+A failed initial sync clears partial results; a failed resync restores the previous complete list. Clear session and failed syncs do not trigger repeated automatic retries; use `Try again` when ready.
 
 Development checks: run `npm test`. The optional browser smoke test runs with `node scripts/library-browser-smoke.cjs` when Playwright and Chromium are available (`PLAYWRIGHT_MODULE` can point to an existing installation). Run `node scripts/library-auto-sync-smoke.cjs` for automatic/progressive sync coverage and `node scripts/project-filters-browser-smoke.cjs` for project discovery, age filters, and selection coverage. All browser requests are intercepted and use mock data.
 
@@ -130,7 +130,7 @@ See [`LICENSE`](LICENSE).
 
 ## Notes
 
-- `Resync` refreshes the cache if it gets stale.
+- `Refresh chat list` loads your latest chats. The toolbar shows when the list was last refreshed and highlights lists older than a day.
 - `Exact` stops partial matches like `car` matching `care`.
 - Project chat filters work after you open a Project from the ChatGPT sidebar and scroll its chat list.
 - `Clear local cache` only removes the extension's saved chat list on this browser.

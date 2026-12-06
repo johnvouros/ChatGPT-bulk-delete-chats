@@ -8,6 +8,14 @@ This project follows a simple semantic versioning approach:
 - `MINOR`: new features that stay backward-compatible
 - `PATCH`: fixes, polish, and safe maintenance updates
 
+## [1.3.2] - 2026-12-06
+
+- Add a prominent first-use “Load my chats” prompt and disable chat controls until the first load completes
+- Show loading progress and open the chat list automatically after loading
+- Rename Resync to “Refresh chat list”, show freshness information, and highlight saved lists older than a day
+- Keep saved chats usable while reminding users to refresh for recent changes
+- Add clearer Library loading and retry states in Chrome and Firefox
+
 ## [1.3.1] - 2026-10-27
 
 - Add a separate “Don’t show this again” preference for Library deletion confirmations
