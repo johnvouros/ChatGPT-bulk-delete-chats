@@ -71,7 +71,7 @@
   const REVIEW_SESSION_MARK_KEY = "gptbd-review-session-marked";
   const REVIEW_PROMPT_THRESHOLD = 3;
   const APP_VERSION = chrome?.runtime?.getManifest?.().version || "1.0.0";
-  const MARK_ICON_URL = chrome?.runtime?.getURL?.("icons/icon-48.png") || "";
+  const MARK_ICON_URL = chrome?.runtime?.getURL?.("icons/brand.png") || "";
   const REPO_BASE_URL = "https://github.com/johnvouros/ChatGPT-bulk-delete-chats";
   const CHROME_REVIEW_URL = "https://chromewebstore.google.com/detail/chatgpt-bulk-delete/nbecbefmhjidfmmfbpealakgpnnldcce/reviews";
   const FIREFOX_REVIEW_URL = "https://addons.mozilla.org/en-GB/firefox/addon/chatgpt-chat-bulk-delete/reviews/";
@@ -338,7 +338,12 @@
             <span class="gptbd-meta-text">delete is permanent</span>
             <span class="gptbd-meta-dot" data-role="review-dot" hidden>·</span>
             <span class="gptbd-review-pill" data-role="review-pill" hidden>
-              <button type="button" class="gptbd-review-link" data-action="rate-extension">Rate extension</button>
+              <span class="gptbd-review-story" aria-hidden="true">
+                <span aria-hidden="true">I'm an indie developer.</span>
+                <span aria-hidden="true">I build this for free.</span>
+                <span aria-hidden="true">A review is a kind way to say thanks.</span>
+              </span>
+              <button type="button" class="gptbd-review-link" data-action="rate-extension" aria-label="Leave a review. I’m an indie developer and build this for free. A review is a kind way to say thanks.">Leave a review <span aria-hidden="true">↗</span></button>
               <button type="button" class="gptbd-review-dismiss" data-action="dismiss-review-prompt"
                       aria-label="Hide rating prompt" title="Hide rating prompt">&times;</button>
             </span>
