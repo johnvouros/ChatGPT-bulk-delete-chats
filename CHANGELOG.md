@@ -10,6 +10,8 @@ This project follows a simple semantic versioning approach:
 
 ## [1.3.2] - 2026-12-06
 
+- Replace year chips with an All years dropdown including 2024 through next year and any older synced years
+
 - Add a prominent first-use “Load my chats” prompt and disable chat controls until the first load completes
 - Show loading progress and open the chat list automatically after loading
 - Rename Resync to “Refresh chat list”, show freshness information, and highlight saved lists older than a day

@@ -654,13 +654,6 @@
         return;
       }
 
-      if (action === "filter-year") {
-        STATE.selectedYear = el.dataset.year || "all";
-        pruneSelectionToCurrentResults();
-        render();
-        return;
-      }
-
       if (action === "clear-cache") {
         const confirmed = await showClearCacheModal();
         if (!confirmed) return;
@@ -744,6 +737,14 @@
     });
 
     root.addEventListener("change", event => {
+      const yearSelect = event.target.closest('[data-action="filter-year"]');
+      if (yearSelect) {
+        STATE.selectedYear = yearSelect.value || "all";
+        STATE.resultsCollapsed = false;
+        pruneSelectionToCurrentResults();
+        render();
+        return;
+      }
       const ageInput = event.target.closest('[data-action="filter-age"]');
       if (ageInput) {
         const value = normalizeDayCount(ageInput.value);
@@ -3047,25 +3048,24 @@
   }
 
   function buildYearFilters(years) {
-    if (years.length === 0) return [];
-    const wrap = document.createElement("div");
-    wrap.className = "gptbd-year-filters";
-    wrap.setAttribute("role", "group");
-    wrap.setAttribute("aria-label", "Filter cached chats by year");
-
-    ["all", ...years].forEach(year => {
-      const isAll = year === "all";
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "gptbd-year-chip";
-      button.dataset.action = "filter-year";
-      button.dataset.year = String(year);
-      button.dataset.active = String(String(STATE.selectedYear) === String(year));
-      button.textContent = isAll ? "All" : String(year);
-      wrap.appendChild(button);
+    const available = new Set(years.map(String));
+    const nextYear = new Date().getFullYear() + 1;
+    for (let year = 2024; year <= nextYear; year += 1) available.add(String(year));
+    if (STATE.selectedYear !== "all") available.add(String(STATE.selectedYear));
+    const select = document.createElement("select");
+    select.className = "gptbd-filter-select gptbd-year-select";
+    select.dataset.action = "filter-year";
+    select.dataset.active = String(STATE.selectedYear !== "all");
+    select.setAttribute("aria-label", "Filter chats by year");
+    select.title = "Filter by the chat's last activity year";
+    ["all", ...Array.from(available).sort((a, b) => Number(a) - Number(b))].forEach(year => {
+      const option = document.createElement("option");
+      option.value = year;
+      option.textContent = year === "all" ? "All years" : year;
+      option.selected = String(STATE.selectedYear) === year;
+      select.appendChild(option);
     });
-
-    return [wrap];
+    return [select];
   }
 
   function buildFilterControls({ pageContext, activeScope, hasCache, showingCachedResults }) {

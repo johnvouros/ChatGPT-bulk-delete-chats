@@ -125,6 +125,16 @@ const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
     await page.waitForFunction(() => document.querySelector('[data-action="toggle-results"]').getAttribute('aria-expanded') === 'true');
     await page.waitForFunction(() => document.querySelectorAll('[data-role="chats-results"] .gptbd-result').length === 5);
 
+    const yearSelect = page.getByRole('combobox', { name: 'Filter chats by year', exact: true });
+    const yearOptions = await yearSelect.locator('option').allTextContents();
+    for (const year of ['All years', '2024', '2025', '2026', String(new Date().getFullYear() + 1)]) {
+      assert.ok(yearOptions.includes(year), `year dropdown must include ${year}`);
+    }
+    await yearSelect.selectOption(String(new Date().getFullYear() + 1));
+    assert.equal(await page.locator('[data-role="chats-results"] .gptbd-result').count(), 0);
+    await yearSelect.selectOption('all');
+    assert.equal(await page.locator('[data-role="chats-results"] .gptbd-result').count(), 5);
+
     const projectSelect = page.locator('[data-action="select-project-filter"]');
     const projectOptions = await projectSelect.locator('option').allTextContents();
     assert.equal(projectOptions.includes('Correct Project Name'), true,
