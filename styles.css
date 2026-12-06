@@ -688,20 +688,16 @@
 .gptbd-review-story > span {
   grid-area: 1 / 1;
   opacity: 0;
-  animation: gptbd-review-story 6s ease forwards;
+  transform: translateY(5px) scale(.97);
+  animation: gptbd-review-story 16s ease infinite;
 }
-.gptbd-review-story > span:nth-child(2) { animation-delay: 6s; }
-.gptbd-review-story > span:nth-child(3) {
-  animation-name: gptbd-review-final;
-  animation-delay: 12s;
-}
+.gptbd-review-story > span:nth-child(2) { animation-delay: 4s; }
+.gptbd-review-story > span:nth-child(3) { animation-delay: 8s; }
+.gptbd-review-story > span:nth-child(4) { animation-delay: 12s; color: #f9a8d4; font-weight: 700; }
 @keyframes gptbd-review-story {
-  0%, 94% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-3px); }
-}
-@keyframes gptbd-review-final {
-  0% { opacity: 0; transform: translateY(3px); }
-  8%, 100% { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; transform: translateY(5px) scale(.97); }
+  2%, 21% { opacity: 1; transform: translateY(0) scale(1); }
+  25%, 100% { opacity: 0; transform: translateY(-5px) scale(.98); }
 }
 .gptbd-review-link, .gptbd-review-dismiss {
   border: 0;
@@ -730,10 +726,8 @@
   outline: 2px solid #c4b5fd;
   outline-offset: 3px;
 }
-.gptbd-review-pill:hover .gptbd-review-story > span,
-.gptbd-review-pill:focus-within .gptbd-review-story > span { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .gptbd-review-story > span { animation: none; opacity: 0; }
+  .gptbd-review-story > span { animation: none; opacity: 0; transform: none; }
   .gptbd-review-story > span:last-child { opacity: 1; }
 }
 

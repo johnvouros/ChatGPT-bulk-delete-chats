@@ -17,13 +17,23 @@ Firefox: [Install from Firefox Add-ons](https://addons.mozilla.org/en-GB/firefox
 
 ## Screenshots
 
-### Full ChatGPT view
+The screenshots below use fictional demo chats and images.
 
-![Full ChatGPT Bulk Delete UI](docs/screenshots/fullview.png)
+### Chat cleanup
 
-### Delete confirmation
+![Chat cleanup](docs/store-assets/screenshots/updated/01-chats-1280x800.png)
 
-![Delete confirmation warning](docs/screenshots/delete-warning.png)
+### Library previews
+
+![Library previews](docs/store-assets/screenshots/updated/02-library-1280x800.png)
+
+### Project filters
+
+![Project filters](docs/store-assets/screenshots/updated/03-projects-1280x800.png)
+
+### Quick start
+
+![Quick-start guide](docs/store-assets/screenshots/updated/04-quick-start-1280x800.png)
 
 ## What It Does
 

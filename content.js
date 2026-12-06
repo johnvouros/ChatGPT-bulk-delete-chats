@@ -339,11 +339,12 @@
             <span class="gptbd-meta-dot" data-role="review-dot" hidden>·</span>
             <span class="gptbd-review-pill" data-role="review-pill" hidden>
               <span class="gptbd-review-story" aria-hidden="true">
-                <span aria-hidden="true">I'm an indie developer.</span>
-                <span aria-hidden="true">I build this for free.</span>
-                <span aria-hidden="true">A review is a kind way to say thanks.</span>
+                <span aria-hidden="true">Just one indie developer behind this.</span>
+                <span aria-hidden="true">I build it for free. For people like you.</span>
+                <span aria-hidden="true">Saved you some time? That means a lot.</span>
+                <span aria-hidden="true">Your review would make my day. ♥</span>
               </span>
-              <button type="button" class="gptbd-review-link" data-action="rate-extension" aria-label="Leave a review. I’m an indie developer and build this for free. A review is a kind way to say thanks.">Leave a review <span aria-hidden="true">↗</span></button>
+              <button type="button" class="gptbd-review-link" data-action="rate-extension" aria-label="I’m an indie developer building this for free. If it saved you time, your review would make my day. Leave a review.">Leave a review <span aria-hidden="true">↗</span></button>
               <button type="button" class="gptbd-review-dismiss" data-action="dismiss-review-prompt"
                       aria-label="Hide rating prompt" title="Hide rating prompt">&times;</button>
             </span>
