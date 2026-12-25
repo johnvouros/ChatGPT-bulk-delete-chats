@@ -8,6 +8,11 @@ This project follows a simple semantic versioning approach:
 - `MINOR`: new features that stay backward-compatible
 - `PATCH`: fixes, polish, and safe maintenance updates
 
+## [1.3.3] - 2026-12-25
+
+- Keep checked chats selected when searching, clearing a search, or switching exact matching (#12).
+- Show how many selected chats are hidden by search and require confirmation before deleting them.
+
 ## [1.3.2] - 2026-12-06
 
 - Refresh store screenshots with fictional chat and Library data, privacy stickers, and an annotated quick-start guide

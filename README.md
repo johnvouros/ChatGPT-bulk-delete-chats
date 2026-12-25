@@ -1,6 +1,6 @@
 # ChatGPT Bulk Delete
 
-![Version](https://img.shields.io/badge/version-1.3.2-3b82f6)
+![Version](https://img.shields.io/badge/version-1.3.3-3b82f6)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-10b981)
 ![ChatGPT](https://img.shields.io/badge/Works%20on-chatgpt.com-111827)
 ![Firefox](https://img.shields.io/badge/Firefox-Compatible-f97316)
@@ -36,6 +36,8 @@ The screenshots below use fictional demo chats and images.
 ![Quick-start guide](docs/store-assets/screenshots/updated/04-quick-start-1280x800.png)
 
 ## What It Does
+
+Search keeps checked chats selected. To keep one chat from a batch, search for its title and untick it. The toolbar counts selections hidden by search. Deleting those chats always requires confirmation.
 
 - Syncs your ChatGPT chat list into a local cache
 - Lets you search by keyword or exact words

@@ -613,7 +613,6 @@
       if (action === "toggle-exact") {
         STATE.exactSearch = !STATE.exactSearch;
         refreshConversationRows();
-        pruneSelectionToCurrentResults();
         render();
         return;
       }
@@ -623,7 +622,6 @@
         const searchInput = root.querySelector('[data-role="search"]');
         if (searchInput) searchInput.value = "";
         refreshConversationRows();
-        pruneSelectionToCurrentResults();
         render();
         return;
       }
@@ -709,7 +707,6 @@
       STATE.searchTerm = normalizeSearchTerm(event.target.value);
       if (STATE.searchTerm) STATE.resultsCollapsed = false;
       refreshConversationRows();
-      pruneSelectionToCurrentResults();
       render();
     });
 
@@ -842,7 +839,8 @@
     const activeScope = getEffectiveResultScope(pageContext);
     const projectMode = activeScope === "project";
     const selectedCount = STATE.selectedIds.size;
-    const matchCount = getSearchResults().length;
+    const results = getSearchResults();
+    const matchCount = results.length;
     const hasCache = STATE.cachedConversations.length > 0;
     const requiresFirstSync = !STATE.cacheLoadedAt;
     const cacheIsStale = Boolean(STATE.cacheLoadedAt && Date.now() - STATE.cacheLoadedAt >= CHAT_CACHE_STALE_MS);
@@ -1077,7 +1075,8 @@
     /* Count */
     const countEl = toolbar.querySelector('[data-role="count"]');
     if (countEl) {
-      countEl.textContent = `${selectedCount} selected`;
+      const hidden = countOutsideSearch(STATE.selectedIds, results);
+      countEl.textContent = `${selectedCount} selected` + (hidden ? ` · ${hidden} hidden by search` : "");
       countEl.dataset.hasSelection = String(selectedCount > 0);
     }
 
@@ -2431,9 +2430,16 @@
   }
 
   /* Show the in-DOM confirmation modal; returns Promise<boolean> */
+  function countOutsideSearch(ids, results) {
+    if (!STATE.searchTerm) return 0;
+    const matches = new Set((results || getSearchResults()).map(chat => chat.id));
+    return Array.from(ids).filter(id => !matches.has(id)).length;
+  }
+
   function showDeleteModal(ids, titles, selectionContext = { mode: "default" }) {
     const isLibraryDelete = selectionContext.mode === "library";
-    if (isLibraryDelete ? STATE.skipLibraryDeleteWarning : STATE.skipDeleteWarning) return Promise.resolve(true);
+    const hidden = isLibraryDelete ? 0 : countOutsideSearch(ids);
+    if (!hidden && (isLibraryDelete ? STATE.skipLibraryDeleteWarning : STATE.skipDeleteWarning)) return Promise.resolve(true);
 
     return new Promise(resolve => {
       const modal = document.getElementById("gptbd-modal");
@@ -2450,7 +2456,7 @@
 
       resetModalToDeleteDefaults(modal);
       const skipWarningCheckWrap = skipWarningCheck?.closest(".gptbd-modal__check");
-      if (skipWarningCheckWrap) skipWarningCheckWrap.hidden = false;
+      if (skipWarningCheckWrap) skipWarningCheckWrap.hidden = hidden > 0;
 
       const isProjectDelete = selectionContext.mode === "project";
       const noun = isLibraryDelete ? "Library file" : isProjectDelete ? "project conversation" : "conversation";
@@ -2472,6 +2478,10 @@
             ? "These Library files will be removed from your ChatGPT Library. Conversations are not deleted."
             : "These project chats will be permanently deleted from ChatGPT, not just removed from this project.";
         }
+      }
+      if (hidden) {
+        const warning = modal.querySelector(".gptbd-modal__warning-text");
+        if (warning) warning.textContent = `Your search hides ${hidden} of ${count} selected chats. ` + warning.textContent;
       }
       if (warningCheckLabel && isLibraryDelete) {
         warningCheckLabel.textContent = "I understand these selected files will be removed from my ChatGPT Library.";

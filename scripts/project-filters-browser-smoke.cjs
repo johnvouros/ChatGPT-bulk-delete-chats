@@ -74,7 +74,7 @@ const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
     await page.goto('https://chatgpt.com/c/home');
     await page.evaluate(({ fixedNow, projectId, staleProjectId }) => {
       Date.now = () => fixedNow;
-      const stored = {};
+      const stored = { 'gptbd-skip-delete-warning': true };
       window.chrome = {
         runtime: { getManifest: () => ({ version: '1.3.0' }), getURL: file => `https://chatgpt.com/${file}`, onMessage: { addListener() {} } },
         storage: { local: {
@@ -180,6 +180,25 @@ const daysAgo = days => new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
     await page.waitForFunction(() => document.querySelector('[data-role="count"]')?.textContent === '2 selected');
     assert.equal(await page.locator('[data-role="chat-select-all-checkbox"]').isChecked(), true,
       'select all must apply only to the filtered chat set');
+    const search = page.locator('[data-role="search"]');
+    const count = page.locator('[data-role="count"]');
+    await search.fill('Personal');
+    assert.equal(await count.innerText(), '2 selected · 1 hidden by search');
+    await page.locator('[data-action="toggle-exact"]').click();
+    const keep = page.locator('.gptbd-result-checkbox[data-id="personal-recent"]');
+    assert.equal(await keep.isChecked(), true);
+    await keep.uncheck();
+    assert.equal(await count.innerText(), '1 selected · 1 hidden by search');
+    await page.locator('[data-action="delete"]').click();
+    const dialog = page.locator('#gptbd-modal');
+    await dialog.locator('.gptbd-modal__warning-text').waitFor();
+    assert.match(await dialog.innerText(), /Your search hides 1 of 1 selected chats/);
+    assert.match(await dialog.innerText(), /Project recent/);
+    await dialog.locator('button.gptbd-btn--cancel').click();
+    await page.locator('[data-action="clear-search"]').click();
+    assert.equal(await keep.isChecked(), false);
+    assert.equal(await page.locator('.gptbd-result-checkbox[data-id="project-recent"]').isChecked(), true);
+    await page.locator('[data-action="select-all"]').click();
     await older.fill('15');
     await older.press('Tab');
     await page.waitForFunction(() => document.querySelectorAll('[data-role="chats-results"] .gptbd-result').length === 0);

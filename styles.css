@@ -1721,3 +1721,5 @@
   gap: 8px;
   cursor: pointer;
 }
+
+.gptbd-modal__check[hidden] { display: none; }
